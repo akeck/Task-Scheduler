@@ -1,0 +1,831 @@
+/* ============================================
+   Theme Variables – Light (default)
+   ============================================ */
+:root {
+    --bg-primary: #f0f0f0;
+    --bg-secondary: #fff;
+    --bg-tertiary: #e8e8e8;
+    --bg-hover: #e5f3ff;
+    --bg-selected: #cce8ff;
+    --bg-toolbar: #f5f5f5;
+    --bg-header: #e0e0e0;
+    --bg-dialog: #fff;
+    --bg-overlay: rgba(0, 0, 0, .4);
+    --bg-input: #fff;
+    --bg-tab: #e8e8e8;
+    --bg-tab-active: #fff;
+    --bg-statusbar: #007acc;
+    --text-primary: #1e1e1e;
+    --text-secondary: #555;
+    --text-muted: #888;
+    --text-statusbar: #fff;
+    --border-color: #ccc;
+    --border-light: #e0e0e0;
+    --accent: #0078d4;
+    --accent-hover: #106ebe;
+    --danger: #d13438;
+    --success: #107c10;
+    --scrollbar-bg: #f0f0f0;
+    --scrollbar-thumb: #c1c1c1;
+    --shadow: 0 2px 8px rgba(0, 0, 0, .15);
+}
+
+/* ============================================
+   Theme Variables – Dark
+   ============================================ */
+.ts-app.dark {
+    --bg-primary: #1e1e1e;
+    --bg-secondary: #252526;
+    --bg-tertiary: #2d2d2d;
+    --bg-hover: #2a2d2e;
+    --bg-selected: #094771;
+    --bg-toolbar: #2d2d2d;
+    --bg-header: #333;
+    --bg-dialog: #2d2d2d;
+    --bg-overlay: rgba(0, 0, 0, .6);
+    --bg-input: #3c3c3c;
+    --bg-tab: #2d2d2d;
+    --bg-tab-active: #1e1e1e;
+    --bg-statusbar: #007acc;
+    --text-primary: #ccc;
+    --text-secondary: #aaa;
+    --text-muted: #777;
+    --text-statusbar: #fff;
+    --border-color: #444;
+    --border-light: #3a3a3a;
+    --accent: #0078d4;
+    --accent-hover: #1a8cd8;
+    --danger: #f85149;
+    --success: #3fb950;
+    --scrollbar-bg: #1e1e1e;
+    --scrollbar-thumb: #555;
+    --shadow: 0 2px 8px rgba(0, 0, 0, .4);
+}
+
+/* ============================================
+   Reset & Base
+   ============================================ */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html,
+body,
+#app,
+.ts-app {
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    font-size: 13px;
+    color: var(--text-primary);
+    background: var(--bg-primary);
+}
+
+/* ============================================
+   Scrollbar
+   ============================================ */
+::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+::-webkit-scrollbar-track {
+    background: var(--scrollbar-bg);
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 5px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--text-muted);
+}
+
+/* ============================================
+   Layout Container
+   ============================================ */
+.ts-container {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+/* ============================================
+   Toolbar
+   ============================================ */
+.ts-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 8px;
+    background: var(--bg-toolbar);
+    border-bottom: 1px solid var(--border-color);
+    min-height: 36px;
+    flex-shrink: 0;
+}
+
+.ts-toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-wrap: wrap;
+}
+
+.ts-toolbar-right {
+    display: flex;
+    align-items: center;
+}
+
+/* ============================================
+   Buttons
+   ============================================ */
+.ts-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+    cursor: pointer;
+    font-size: 12px;
+    border-radius: 2px;
+    white-space: nowrap;
+    transition: background .15s;
+}
+
+.ts-btn:hover {
+    background: var(--bg-hover);
+}
+
+.ts-btn:active {
+    background: var(--bg-selected);
+}
+
+.ts-btn-primary {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+}
+
+.ts-btn-primary:hover {
+    background: var(--accent-hover);
+}
+
+.ts-btn-danger {
+    color: var(--danger);
+}
+
+.ts-btn-danger:hover {
+    background: var(--danger);
+    color: #fff;
+    border-color: var(--danger);
+}
+
+.ts-btn-sm {
+    padding: 2px 6px;
+    font-size: 11px;
+}
+
+.ts-icon {
+    font-size: 13px;
+}
+
+.ts-separator {
+    width: 1px;
+    height: 20px;
+    background: var(--border-color);
+    margin: 0 4px;
+}
+
+.ts-checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    cursor: pointer;
+    color: var(--text-secondary);
+}
+
+/* ============================================
+   Main Layout (three-panel)
+   ============================================ */
+.ts-main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+}
+
+/* ============================================
+   Left Panel – Folder Tree
+   ============================================ */
+.ts-left-panel {
+    width: 280px;
+    min-width: 200px;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-secondary);
+    border-right: 1px solid var(--border-color);
+}
+
+.ts-panel-header {
+    padding: 6px 10px;
+    background: var(--bg-header);
+    font-weight: 600;
+    font-size: 12px;
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ts-task-count {
+    font-weight: normal;
+    color: var(--text-muted);
+}
+
+.ts-tree {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 0;
+}
+
+.ts-tree-node {
+    user-select: none;
+}
+
+.ts-tree-item {
+    display: flex;
+    align-items: center;
+    padding: 3px 8px;
+    cursor: pointer;
+    gap: 2px;
+    border: 1px solid transparent;
+}
+
+.ts-tree-item:hover {
+    background: var(--bg-hover);
+}
+
+.ts-tree-selected {
+    background: var(--bg-selected) !important;
+    border-color: var(--accent) !important;
+}
+
+.ts-tree-toggle {
+    width: 16px;
+    height: 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    color: var(--text-secondary);
+    flex-shrink: 0;
+}
+
+.ts-tree-folder-icon {
+    font-size: 14px;
+    flex-shrink: 0;
+}
+
+.ts-tree-label {
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ts-tree-children {
+    padding-left: 16px;
+}
+
+/* ============================================
+   Splitter
+   ============================================ */
+.ts-splitter {
+    width: 4px;
+    cursor: col-resize;
+    background: var(--border-color);
+    flex-shrink: 0;
+}
+
+.ts-splitter:hover {
+    background: var(--accent);
+}
+
+/* ============================================
+   Center Panel – Task List + Detail
+   ============================================ */
+.ts-right-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--bg-secondary);
+}
+
+.ts-task-list-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 200px;
+}
+
+.ts-task-list {
+    flex: 1;
+    overflow: auto;
+}
+
+/* ============================================
+   Table
+   ============================================ */
+.ts-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+
+.ts-table thead {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+
+.ts-table th {
+    background: var(--bg-header);
+    padding: 5px 10px;
+    text-align: left;
+    font-weight: 600;
+    border-bottom: 1px solid var(--border-color);
+    border-right: 1px solid var(--border-light);
+    white-space: nowrap;
+    font-size: 11px;
+}
+
+.ts-sortable {
+    cursor: pointer;
+}
+
+.ts-sortable:hover {
+    background: var(--bg-hover);
+}
+
+.ts-table td {
+    padding: 4px 10px;
+    border-bottom: 1px solid var(--border-light);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 250px;
+}
+
+.ts-table tbody tr {
+    cursor: pointer;
+    transition: background .1s;
+}
+
+.ts-table tbody tr:hover {
+    background: var(--bg-hover);
+}
+
+.ts-table tbody tr.ts-selected {
+    background: var(--bg-selected);
+}
+
+.ts-task-name {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ts-task-icon {
+    font-size: 14px;
+    flex-shrink: 0;
+}
+
+.ts-disabled-icon {
+    opacity: .4;
+}
+
+.ts-status {
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 2px;
+}
+
+.ts-status-ready {
+    color: var(--success);
+}
+
+.ts-status-running {
+    color: var(--accent);
+}
+
+.ts-status-disabled {
+    color: var(--text-muted);
+}
+
+.ts-inner-table {
+    margin: 0;
+}
+
+.ts-empty {
+    color: var(--text-muted);
+    font-style: italic;
+    text-align: center;
+    padding: 12px !important;
+}
+
+/* ============================================
+   Detail Panel (bottom tabs)
+   ============================================ */
+.ts-detail-panel {
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    height: 280px;
+    flex-shrink: 0;
+    overflow: hidden;
+}
+
+.ts-tabs {
+    display: flex;
+    background: var(--bg-tertiary);
+    border-bottom: 1px solid var(--border-color);
+    flex-shrink: 0;
+}
+
+.ts-tab {
+    padding: 6px 14px;
+    border: none;
+    background: var(--bg-tab);
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-size: 12px;
+    border-right: 1px solid var(--border-color);
+    border-bottom: 2px solid transparent;
+    transition: all .15s;
+}
+
+.ts-tab:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+}
+
+.ts-tab.active {
+    background: var(--bg-tab-active);
+    color: var(--text-primary);
+    border-bottom-color: var(--accent);
+    font-weight: 600;
+}
+
+.ts-tab-content {
+    flex: 1;
+    overflow: hidden;
+    padding: 12px;
+}
+
+.ts-detail-section h4 {
+    margin: 12px 0 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent);
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--border-light);
+}
+
+.ts-detail-section h4:first-child {
+    margin-top: 0;
+}
+
+.ts-detail-row {
+    display: flex;
+    padding: 3px 0;
+    font-size: 12px;
+    gap: 8px;
+}
+
+.ts-detail-row label {
+    min-width: 180px;
+    color: var(--text-secondary);
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+.ts-detail-row span {
+    color: var(--text-primary);
+    word-break: break-word;
+}
+
+.ts-detail-desc {
+    flex-direction: column;
+}
+
+.ts-description {
+    padding: 6px 8px;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border-light);
+    border-radius: 2px;
+    min-height: 40px;
+    white-space: pre-wrap;
+    font-size: 12px;
+}
+
+.ts-info-text {
+    color: var(--text-muted);
+    font-style: italic;
+    margin-bottom: 10px;
+    font-size: 12px;
+}
+
+/* ============================================
+   Status Bar
+   ============================================ */
+.ts-statusbar {
+    padding: 4px 12px;
+    background: var(--bg-statusbar);
+    color: var(--text-statusbar);
+    font-size: 11px;
+    flex-shrink: 0;
+    border-top: 1px solid var(--border-color);
+}
+
+/* ============================================
+   Dialogs
+   ============================================ */
+.ts-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--bg-overlay);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.ts-dialog {
+    background: var(--bg-dialog);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    width: 520px;
+    max-height: 80vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: var(--shadow);
+}
+
+.ts-dialog-sm {
+    width: 400px;
+}
+
+.ts-dialog-lg {
+    width: 680px;
+}
+
+.ts-dialog-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    background: var(--bg-header);
+    border-bottom: 1px solid var(--border-color);
+    border-radius: 4px 4px 0 0;
+}
+
+.ts-dialog-header h3 {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.ts-dialog-close {
+    background: none;
+    border: none;
+    font-size: 18px;
+    cursor: pointer;
+    color: var(--text-secondary);
+    padding: 0 4px;
+    line-height: 1;
+}
+
+.ts-dialog-close:hover {
+    color: var(--danger);
+}
+
+.ts-dialog-body {
+    padding: 16px;
+    overflow-y: auto;
+    flex: 1;
+}
+
+.ts-dialog-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+    padding: 12px 16px;
+    background: var(--bg-tertiary);
+    border-top: 1px solid var(--border-color);
+    border-radius: 0 0 4px 4px;
+}
+
+/* ============================================
+   Forms
+   ============================================ */
+.ts-form-group {
+    margin-bottom: 12px;
+}
+
+.ts-form-group label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 4px;
+    color: var(--text-secondary);
+}
+
+.ts-input {
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-input);
+    color: var(--text-primary);
+    font-size: 12px;
+    border-radius: 2px;
+    font-family: inherit;
+}
+
+.ts-input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+}
+
+.ts-textarea {
+    min-height: 60px;
+    resize: vertical;
+}
+
+select.ts-input {
+    cursor: pointer;
+}
+
+.ts-form-row {
+    padding: 4px 0;
+}
+
+.ts-form-inline {
+    display: flex;
+    gap: 6px;
+    align-items: flex-end;
+    flex-wrap: wrap;
+}
+
+.ts-add-section {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-light);
+}
+
+.ts-summary {
+    background: var(--bg-tertiary);
+    padding: 12px;
+    border: 1px solid var(--border-light);
+    border-radius: 2px;
+}
+
+.ts-error {
+    margin-top: 8px;
+    padding: 6px 10px;
+    background: rgba(209, 52, 56, .1);
+    color: var(--danger);
+    border: 1px solid var(--danger);
+    border-radius: 2px;
+    font-size: 12px;
+}
+
+/* ============================================
+   Right Actions Panel (MMC-style)
+   ============================================ */
+.ts-actions-panel {
+    width: 200px;
+    min-width: 160px;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-secondary);
+    border-left: 1px solid var(--border-color);
+    flex-shrink: 0;
+}
+
+.ts-actions-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 0;
+}
+
+.ts-actions-group {
+    border-bottom: 1px solid var(--border-light);
+    padding-bottom: 4px;
+    margin-bottom: 4px;
+}
+
+.ts-actions-group-header {
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    text-transform: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ts-action-btn {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 4px 10px 4px 18px;
+    background: none;
+    border: none;
+    color: var(--text-primary);
+    cursor: pointer;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ts-action-btn:hover {
+    background: var(--bg-hover);
+    color: var(--accent);
+}
+
+.ts-action-danger {
+    color: var(--danger);
+}
+
+.ts-action-danger:hover {
+    background: var(--danger);
+    color: #fff;
+}
+
+/* ============================================
+   Properties Dialog
+   ============================================ */
+.ts-props-body {
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.ts-props-body .ts-tabs {
+    flex-shrink: 0;
+}
+
+.ts-props-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+}
+
+.ts-props-content h4 {
+    margin: 12px 0 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent);
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--border-light);
+}
+
+.ts-props-content h4:first-child {
+    margin-top: 0;
+}
+
+/* ============================================
+   Elevation Indicator
+   ============================================ */
+.ts-elevation-warning {
+    font-size: 12px;
+    color: #d13438;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    background: rgba(209, 52, 56, .1);
+    border-radius: 2px;
+}
+
+.ts-elevation-ok {
+    font-size: 12px;
+    color: #107c10;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+}

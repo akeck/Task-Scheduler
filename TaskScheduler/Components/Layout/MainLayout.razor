@@ -1,0 +1,29 @@
+@inherits LayoutComponentBase
+@inject TaskSchedulerApp.Services.ThemeService ThemeService
+@implements IDisposable
+
+<div class="ts-app @ThemeCss">
+    @Body
+</div>
+
+@code {
+    private bool _isDark;
+    private string ThemeCss => _isDark ? "dark" : "light";
+
+    protected override void OnInitialized()
+    {
+        _isDark = ThemeService.IsDarkMode;
+        ThemeService.ThemeChanged += OnThemeChanged;
+    }
+
+    private void OnThemeChanged(bool isDark)
+    {
+        _isDark = isDark;
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        ThemeService.ThemeChanged -= OnThemeChanged;
+    }
+}

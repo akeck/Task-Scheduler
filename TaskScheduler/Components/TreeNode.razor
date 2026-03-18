@@ -1,0 +1,39 @@
+@using TaskSchedulerApp.Models
+
+<div class="ts-tree-node">
+    <div class="ts-tree-item @(Node.FullPath == SelectedPath ? "ts-tree-selected" : "")"
+         @onclick="() => OnSelect.InvokeAsync(Node.FullPath)">
+        @if (Node.Children.Count > 0)
+        {
+            <span class="ts-tree-toggle" @onclick="ToggleExpand" @onclick:stopPropagation="true">
+                @(Node.IsExpanded ? "\u25BC" : "\u25B6")
+            </span>
+        }
+        else
+        {
+            <span class="ts-tree-toggle">&nbsp;</span>
+        }
+        <span class="ts-tree-folder-icon">&#x1F4C1;</span>
+        <span class="ts-tree-label">@Node.Name</span>
+    </div>
+    @if (Node.IsExpanded)
+    {
+        <div class="ts-tree-children">
+            @foreach (var child in Node.Children)
+            {
+                <TreeNode Node="child" SelectedPath="@SelectedPath" OnSelect="OnSelect" />
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public FolderNode Node { get; set; } = new();
+    [Parameter] public string SelectedPath { get; set; } = "";
+    [Parameter] public EventCallback<string> OnSelect { get; set; }
+
+    private void ToggleExpand()
+    {
+        Node.IsExpanded = !Node.IsExpanded;
+    }
+}

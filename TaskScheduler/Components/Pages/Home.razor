@@ -1,0 +1,1328 @@
+@page "/"
+@using TaskSchedulerApp.Models
+@using TaskSchedulerApp.Services
+@inject TaskSchedulerService Scheduler
+
+<div class="ts-container">
+    <!-- Toolbar -->
+    <div class="ts-toolbar">
+        <div class="ts-toolbar-group">
+            <button class="ts-btn" title="Refresh" @onclick="RefreshAll">
+                <span class="ts-icon">&#x21BB;</span> Refresh
+            </button>
+            <span class="ts-separator"></span>
+            <button class="ts-btn" title="Create Basic Task" @onclick="ShowCreateDialog">
+                <span class="ts-icon">&#x2795;</span> Create Basic Task
+            </button>
+            <button class="ts-btn" title="Import Task" @onclick="ShowImportDialog">
+                <span class="ts-icon">&#x1F4C2;</span> Import Task
+            </button>
+            <span class="ts-separator"></span>
+            @if (_selectedTask != null)
+            {
+                <button class="ts-btn" @onclick="RunSelectedTask" title="Run">
+                    <span class="ts-icon">&#x25B6;</span> Run
+                </button>
+                <button class="ts-btn" @onclick="EndSelectedTask" title="End">
+                    <span class="ts-icon">&#x25A0;</span> End
+                </button>
+                <button class="ts-btn" @onclick="ToggleSelectedTask" title="@(_selectedTask.Enabled ? "Disable" : "Enable")">
+                    <span class="ts-icon">@(_selectedTask.Enabled ? "\u2717" : "\u2713")</span>
+                    @(_selectedTask.Enabled ? "Disable" : "Enable")
+                </button>
+                <button class="ts-btn" @onclick="ExportSelectedTask" title="Export">
+                    <span class="ts-icon">&#x1F4BE;</span> Export
+                </button>
+                <button class="ts-btn ts-btn-danger" @onclick="DeleteSelectedTask" title="Delete">
+                    <span class="ts-icon">&#x1F5D1;</span> Delete
+                </button>
+            }
+        </div>
+        <div class="ts-toolbar-right">
+            @if (!_isElevated)
+            {
+                <span class="ts-elevation-warning" title="Some tasks may not be visible without elevation">&#x26A0; Not elevated</span>
+            }
+            else
+            {
+                <span class="ts-elevation-ok" title="Running with administrator privileges">&#x1F6E1; Administrator</span>
+            }
+        </div>
+    </div>
+
+    <div class="ts-main">
+        <!-- Left Panel: Folder Tree -->
+        <div class="ts-left-panel">
+            <div class="ts-panel-header">Task Scheduler Library</div>
+            <div class="ts-tree">
+                @if (_rootFolder != null)
+                {
+                    <TreeNode Node="_rootFolder" SelectedPath="@_selectedFolderPath"
+                              OnSelect="OnFolderSelected" />
+                }
+            </div>
+        </div>
+
+        <!-- Splitter -->
+        <div class="ts-splitter"></div>
+
+        <!-- Center Panel -->
+        <div class="ts-right-panel">
+            <!-- Task List -->
+            <div class="ts-task-list-panel">
+                <div class="ts-panel-header">
+                    Tasks in: @(_selectedFolderPath == "\\" ? "Task Scheduler Library" : _selectedFolderPath)
+                    <span class="ts-task-count">(@_tasks.Count tasks)</span>
+                </div>
+                <div class="ts-task-list">
+                    <table class="ts-table">
+                        <thead>
+                            <tr>
+                                <th class="ts-sortable" @onclick='() => SortBy("Name")'>
+                                    Name @SortIndicator("Name")
+                                </th>
+                                <th class="ts-sortable" @onclick='() => SortBy("Status")'>
+                                    Status @SortIndicator("Status")
+                                </th>
+                                <th class="ts-sortable" @onclick='() => SortBy("Triggers")'>
+                                    Triggers
+                                </th>
+                                <th class="ts-sortable" @onclick='() => SortBy("NextRunTime")'>
+                                    Next Run Time @SortIndicator("NextRunTime")
+                                </th>
+                                <th class="ts-sortable" @onclick='() => SortBy("LastRunTime")'>
+                                    Last Run Time @SortIndicator("LastRunTime")
+                                </th>
+                                <th class="ts-sortable" @onclick='() => SortBy("LastRunResult")'>
+                                    Last Run Result @SortIndicator("LastRunResult")
+                                </th>
+                                <th class="ts-sortable" @onclick='() => SortBy("Author")'>
+                                    Author @SortIndicator("Author")
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var task in _sortedTasks)
+                            {
+                                <tr class="@(task == _selectedTask ? "ts-selected" : "")"
+                                    @onclick="() => SelectTask(task)"
+                                    @ondblclick="() => OpenPropertiesFor(task)">
+                                    <td class="ts-task-name">
+                                        <span class="ts-task-icon @(task.Enabled ? "" : "ts-disabled-icon")">&#x1F4CB;</span>
+                                        @task.Name
+                                    </td>
+                                    <td>
+                                        <span class="ts-status ts-status-@task.Status.ToLowerInvariant()">@task.Status</span>
+                                    </td>
+                                    <td>@(task.Triggers.Length > 0 ? task.Triggers[0] : "")</td>
+                                    <td>@task.NextRunTime</td>
+                                    <td>@task.LastRunTime</td>
+                                    <td>@task.LastRunResult</td>
+                                    <td>@task.Author</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Detail Panel -->
+            @if (_selectedTask != null)
+            {
+                <div class="ts-detail-panel">
+                    <div class="ts-tabs">
+                        <button class="ts-tab @(_activeTab == "General" ? "active" : "")" @onclick='() => _activeTab = "General"'>General</button>
+                        <button class="ts-tab @(_activeTab == "Triggers" ? "active" : "")" @onclick='() => _activeTab = "Triggers"'>Triggers</button>
+                        <button class="ts-tab @(_activeTab == "Actions" ? "active" : "")" @onclick='() => _activeTab = "Actions"'>Actions</button>
+                        <button class="ts-tab @(_activeTab == "Conditions" ? "active" : "")" @onclick='() => _activeTab = "Conditions"'>Conditions</button>
+                        <button class="ts-tab @(_activeTab == "Settings" ? "active" : "")" @onclick='() => _activeTab = "Settings"'>Settings</button>
+                        <button class="ts-tab @(_activeTab == "History" ? "active" : "")" @onclick='() => _activeTab = "History"'>History</button>
+                    </div>
+                    <div class="ts-tab-content">
+                        @switch (_activeTab)
+                        {
+                            case "General":
+                                <div class="ts-detail-section">
+                                    <div class="ts-detail-row">
+                                        <label>Name:</label>
+                                        <span>@_selectedTask.Name</span>
+                                    </div>
+                                    <div class="ts-detail-row">
+                                        <label>Location:</label>
+                                        <span>@_selectedTask.Path</span>
+                                    </div>
+                                    <div class="ts-detail-row">
+                                        <label>Author:</label>
+                                        <span>@_selectedTask.Author</span>
+                                    </div>
+                                    <div class="ts-detail-row ts-detail-desc">
+                                        <label>Description:</label>
+                                        <span class="ts-description">@_selectedTask.Description</span>
+                                    </div>
+                                    <div class="ts-detail-row">
+                                        <label>Security context:</label>
+                                        <span>@_selectedTask.SecurityContext</span>
+                                    </div>
+                                    <div class="ts-detail-row">
+                                        <label>Run whether user is logged on:</label>
+                                        <span>@(!_selectedTask.RunOnlyIfLoggedOn ? "Yes" : "No")</span>
+                                    </div>
+                                    <div class="ts-detail-row">
+                                        <label>Hidden:</label>
+                                        <span>@(_selectedTask.Hidden ? "Yes" : "No")</span>
+                                    </div>
+                                    <div class="ts-detail-row">
+                                        <label>Compatibility:</label>
+                                        <span>@_selectedTask.Compatibility</span>
+                                    </div>
+                                </div>
+                                break;
+
+                            case "Triggers":
+                                <div class="ts-detail-section">
+                                    <table class="ts-table ts-inner-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Trigger</th>
+                                                <th>Status</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var trigger in _selectedTask.Triggers)
+                                            {
+                                                <tr>
+                                                    <td>@trigger</td>
+                                                    <td>@(_selectedTask.Enabled ? "Enabled" : "Disabled")</td>
+                                                </tr>
+                                            }
+                                            @if (_selectedTask.Triggers.Length == 0)
+                                            {
+                                                <tr><td colspan="2" class="ts-empty">No triggers defined</td></tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                                break;
+
+                            case "Actions":
+                                <div class="ts-detail-section">
+                                    <table class="ts-table ts-inner-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Action</th>
+                                                <th>Details</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var action in _selectedTask.Actions)
+                                            {
+                                                var parts = action.Split(" - ", 2);
+                                                <tr>
+                                                    <td>@(parts.Length > 0 ? parts[0] : "")</td>
+                                                    <td>@(parts.Length > 1 ? parts[1] : action)</td>
+                                                </tr>
+                                            }
+                                            @if (_selectedTask.Actions.Length == 0)
+                                            {
+                                                <tr><td colspan="2" class="ts-empty">No actions defined</td></tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                                break;
+
+                            case "Conditions":
+                                <div class="ts-detail-section">
+                                    <h4>Idle</h4>
+                                    <div class="ts-detail-row">
+                                        <label>Start only if idle:</label>
+                                        <span>@(_selectedTask.IdleOnly ? "Yes" : "No")</span>
+                                    </div>
+                                    <h4>Power</h4>
+                                    <div class="ts-detail-row">
+                                        <label>Start on batteries:</label>
+                                        <span>@(_selectedTask.StartOnBatteries ? "Yes" : "No")</span>
+                                    </div>
+                                    <div class="ts-detail-row">
+                                        <label>Stop on battery switch:</label>
+                                        <span>@(_selectedTask.StopOnBatteries ? "Yes" : "No")</span>
+                                    </div>
+                                    <div class="ts-detail-row">
+                                        <label>Wake computer to run:</label>
+                                        <span>@(_selectedTask.WakeToRun ? "Yes" : "No")</span>
+                                    </div>
+                                    <h4>Network</h4>
+                                    <div class="ts-detail-row">
+                                        <label>Start only if network available:</label>
+                                        <span>@(_selectedTask.NetworkRequired ? "Yes" : "No")</span>
+                                    </div>
+                                </div>
+                                break;
+
+                            case "Settings":
+                                <div class="ts-detail-section">
+                                    <div class="ts-detail-row">
+                                        <label>Allow demand start:</label>
+                                        <span>@(_selectedTask.AllowDemandStart ? "Yes" : "No")</span>
+                                    </div>
+                                    <div class="ts-detail-row">
+                                        <label>Run on missed schedule:</label>
+                                        <span>@(_selectedTask.RunOnMissed ? "Yes" : "No")</span>
+                                    </div>
+                                    <div class="ts-detail-row">
+                                        <label>Restart on failure:</label>
+                                        <span>@(_selectedTask.RestartOnFailure ? "Yes" : "No")</span>
+                                    </div>
+                                    <div class="ts-detail-row">
+                                        <label>Priority:</label>
+                                        <span>@_selectedTask.Priority</span>
+                                    </div>
+                                    <div class="ts-detail-row">
+                                        <label>Multiple instances policy:</label>
+                                        <span>@_selectedTask.MultipleInstancesPolicy</span>
+                                    </div>
+                                </div>
+                                break;
+
+                            case "History":
+                                <div class="ts-detail-section">
+                                    <p class="ts-info-text">Task history requires Event Log access. View the task history in Event Viewer for detailed logs.</p>
+                                    <div class="ts-detail-row">
+                                        <label>Last run:</label>
+                                        <span>@_selectedTask.LastRunTime</span>
+                                    </div>
+                                    <div class="ts-detail-row">
+                                        <label>Last result:</label>
+                                        <span>@_selectedTask.LastRunResult</span>
+                                    </div>
+                                </div>
+                                break;
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+
+        <!-- Right Actions Panel (MMC-style) -->
+        <div class="ts-actions-panel">
+            <div class="ts-panel-header">Actions</div>
+            <div class="ts-actions-list">
+                <div class="ts-actions-group">
+                    <div class="ts-actions-group-header">@(_selectedFolderPath == "\\" ? "Task Scheduler Library" : _selectedFolderPath.Split('\\')[^1])</div>
+                    <button class="ts-action-btn" @onclick="ShowCreateDialog">&#x1F4C4; Create Basic Task...</button>
+                    <button class="ts-action-btn" @onclick="() => { ShowCreateDialog(); _createStep = 0; }">&#x1F4CB; Create Task...</button>
+                    <button class="ts-action-btn" @onclick="ShowImportDialog">&#x1F4C2; Import Task...</button>
+                    <button class="ts-action-btn" @onclick="ShowRunningTasks">&#x25B6; Display All Running Tasks</button>
+                    <button class="ts-action-btn" @onclick="ShowNewFolderDialog">&#x1F4C1; New Folder...</button>
+                    @if (_selectedFolderPath != "\\")
+                    {
+                        <button class="ts-action-btn" @onclick="DeleteSelectedFolder">&#x274C; Delete Folder</button>
+                    }
+                    <button class="ts-action-btn" @onclick="RefreshAll">&#x21BB; Refresh</button>
+                </div>
+                @if (_selectedTask != null)
+                {
+                    <div class="ts-actions-group">
+                        <div class="ts-actions-group-header">@_selectedTask.Name</div>
+                        <button class="ts-action-btn" @onclick="RunSelectedTask">&#x25B6; Run</button>
+                        <button class="ts-action-btn" @onclick="EndSelectedTask">&#x25A0; End</button>
+                        <button class="ts-action-btn" @onclick="ToggleSelectedTask">
+                            @(_selectedTask.Enabled ? "&#x2B07; Disable" : "&#x2B06; Enable")
+                        </button>
+                        <button class="ts-action-btn" @onclick="ExportSelectedTask">&#x1F4BE; Export...</button>
+                        <button class="ts-action-btn" @onclick="() => OpenProperties()">&#x1F4DD; Properties</button>
+                        <button class="ts-action-btn ts-action-danger" @onclick="DeleteSelectedTask">&#x274C; Delete</button>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Status Bar -->
+    <div class="ts-statusbar">
+        <span>@_statusMessage</span>
+    </div>
+</div>
+
+<!-- Create Task Dialog -->
+@if (_showCreateDialog)
+{
+    <div class="ts-overlay" @onclick="CloseDialogs">
+        <div class="ts-dialog" @onclick:stopPropagation="true">
+            <div class="ts-dialog-header">
+                <h3>Create Basic Task</h3>
+                <button class="ts-dialog-close" @onclick="CloseDialogs">&times;</button>
+            </div>
+            <div class="ts-dialog-body">
+                <div class="ts-dialog-step" style="display:@(_createStep == 0 ? "block" : "none")">
+                    <h4>Name and Description</h4>
+                    <div class="ts-form-group">
+                        <label>Name:</label>
+                        <input type="text" @bind="_createName" class="ts-input" />
+                    </div>
+                    <div class="ts-form-group">
+                        <label>Description:</label>
+                        <textarea @bind="_createDescription" class="ts-input ts-textarea"></textarea>
+                    </div>
+                </div>
+                <div class="ts-dialog-step" style="display:@(_createStep == 1 ? "block" : "none")">
+                    <h4>Trigger</h4>
+                    <div class="ts-form-group">
+                        <label>When do you want the task to start?</label>
+                        <select @bind="_createTriggerType" class="ts-input">
+                            <option value="Daily">Daily</option>
+                            <option value="Weekly">Weekly</option>
+                            <option value="Once">One time</option>
+                            <option value="AtLogon">When I log on</option>
+                            <option value="AtStartup">When the computer starts</option>
+                        </select>
+                    </div>
+                    @if (_createTriggerType is "Daily" or "Weekly" or "Once")
+                    {
+                        <div class="ts-form-group">
+                            <label>Start date/time:</label>
+                            <input type="datetime-local" @bind="_createTriggerTime" class="ts-input" />
+                        </div>
+                    }
+                </div>
+                <div class="ts-dialog-step" style="display:@(_createStep == 2 ? "block" : "none")">
+                    <h4>Action</h4>
+                    <div class="ts-form-group">
+                        <label>Program/script:</label>
+                        <input type="text" @bind="_createActionPath" class="ts-input" placeholder="e.g. C:\Windows\System32\cmd.exe" />
+                    </div>
+                    <div class="ts-form-group">
+                        <label>Arguments (optional):</label>
+                        <input type="text" @bind="_createActionArgs" class="ts-input" placeholder="e.g. /c echo Hello" />
+                    </div>
+                </div>
+                <div class="ts-dialog-step" style="display:@(_createStep == 3 ? "block" : "none")">
+                    <h4>Summary</h4>
+                    <div class="ts-summary">
+                        <div class="ts-detail-row"><label>Name:</label><span>@_createName</span></div>
+                        <div class="ts-detail-row"><label>Trigger:</label><span>@_createTriggerType</span></div>
+                        <div class="ts-detail-row"><label>Action:</label><span>Start @_createActionPath @_createActionArgs</span></div>
+                    </div>
+                </div>
+                @if (!string.IsNullOrEmpty(_createError))
+                {
+                    <div class="ts-error">@_createError</div>
+                }
+            </div>
+            <div class="ts-dialog-footer">
+                @if (_createStep > 0)
+                {
+                    <button class="ts-btn" @onclick="CreatePreviousStep">&lt; Back</button>
+                }
+                @if (_createStep < 3)
+                {
+                    <button class="ts-btn ts-btn-primary" @onclick="CreateNextStep">Next &gt;</button>
+                }
+                else
+                {
+                    <button class="ts-btn ts-btn-primary" @onclick="CreateTask">Finish</button>
+                }
+                <button class="ts-btn" @onclick="CloseDialogs">Cancel</button>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Import Dialog -->
+@if (_showImportDialog)
+{
+    <div class="ts-overlay" @onclick="CloseDialogs">
+        <div class="ts-dialog ts-dialog-sm" @onclick:stopPropagation="true">
+            <div class="ts-dialog-header">
+                <h3>Import Task</h3>
+                <button class="ts-dialog-close" @onclick="CloseDialogs">&times;</button>
+            </div>
+            <div class="ts-dialog-body">
+                <div class="ts-form-group">
+                    <label>Task name:</label>
+                    <input type="text" @bind="_importName" class="ts-input" />
+                </div>
+                <div class="ts-form-group">
+                    <label>XML file path:</label>
+                    <input type="text" @bind="_importPath" class="ts-input" placeholder="C:\path\to\task.xml" />
+                </div>
+                @if (!string.IsNullOrEmpty(_importError))
+                {
+                    <div class="ts-error">@_importError</div>
+                }
+            </div>
+            <div class="ts-dialog-footer">
+                <button class="ts-btn ts-btn-primary" @onclick="ImportTask">Import</button>
+                <button class="ts-btn" @onclick="CloseDialogs">Cancel</button>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Confirm Delete Dialog -->
+@if (_showDeleteConfirm)
+{
+    <div class="ts-overlay" @onclick="CloseDialogs">
+        <div class="ts-dialog ts-dialog-sm" @onclick:stopPropagation="true">
+            <div class="ts-dialog-header">
+                <h3>Confirm Delete</h3>
+                <button class="ts-dialog-close" @onclick="CloseDialogs">&times;</button>
+            </div>
+            <div class="ts-dialog-body">
+                <p>Are you sure you want to delete the task "<strong>@_selectedTask?.Name</strong>"?</p>
+            </div>
+            <div class="ts-dialog-footer">
+                <button class="ts-btn ts-btn-danger" @onclick="ConfirmDeleteTask">Yes, Delete</button>
+                <button class="ts-btn" @onclick="CloseDialogs">Cancel</button>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Properties Dialog -->
+@if (_showPropertiesDialog && _editModel != null)
+{
+    <div class="ts-overlay" @onclick="CloseDialogs">
+        <div class="ts-dialog ts-dialog-lg" @onclick:stopPropagation="true">
+            <div class="ts-dialog-header">
+                <h3>@_editModel.Name Properties</h3>
+                <button class="ts-dialog-close" @onclick="CloseDialogs">&times;</button>
+            </div>
+            <div class="ts-dialog-body ts-props-body">
+                <div class="ts-tabs">
+                    <button class="ts-tab @(_propsTab == "General" ? "active" : "")" @onclick='() => _propsTab = "General"'>General</button>
+                    <button class="ts-tab @(_propsTab == "Triggers" ? "active" : "")" @onclick='() => _propsTab = "Triggers"'>Triggers</button>
+                    <button class="ts-tab @(_propsTab == "Actions" ? "active" : "")" @onclick='() => _propsTab = "Actions"'>Actions</button>
+                    <button class="ts-tab @(_propsTab == "Conditions" ? "active" : "")" @onclick='() => _propsTab = "Conditions"'>Conditions</button>
+                    <button class="ts-tab @(_propsTab == "Settings" ? "active" : "")" @onclick='() => _propsTab = "Settings"'>Settings</button>
+                </div>
+                <div class="ts-props-content">
+                    @switch (_propsTab)
+                    {
+                        case "General":
+                            <div class="ts-form-group">
+                                <label>Name:</label>
+                                <input type="text" value="@_editModel.Name" class="ts-input" disabled />
+                            </div>
+                            <div class="ts-form-group">
+                                <label>Location:</label>
+                                <input type="text" value="@_editModel.Path" class="ts-input" disabled />
+                            </div>
+                            <div class="ts-form-group">
+                                <label>Author:</label>
+                                <input type="text" @bind="_editModel.Author" class="ts-input" />
+                            </div>
+                            <div class="ts-form-group">
+                                <label>Description:</label>
+                                <textarea @bind="_editModel.Description" class="ts-input ts-textarea"></textarea>
+                            </div>
+                            <div class="ts-form-group">
+                                <label>Security context:</label>
+                                <input type="text" value="@_editModel.SecurityContext" class="ts-input" disabled />
+                            </div>
+                            <div class="ts-form-row">
+                                <label class="ts-checkbox-label">
+                                    <input type="checkbox" @bind="_editModel.Enabled" /> Enabled
+                                </label>
+                            </div>
+                            <div class="ts-form-row">
+                                <label class="ts-checkbox-label">
+                                    <input type="checkbox" @bind="_editModel.Hidden" /> Hidden
+                                </label>
+                            </div>
+                            break;
+
+                        case "Triggers":
+                            <table class="ts-table ts-inner-table">
+                                <thead>
+                                    <tr>
+                                        <th>Trigger</th>
+                                        <th style="width:60px"></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @for (var i = 0; i < _editModel.Triggers.Length; i++)
+                                    {
+                                        var idx = i;
+                                        <tr>
+                                            <td>@_editModel.Triggers[idx]</td>
+                                            <td>
+                                                <button class="ts-btn ts-btn-sm ts-btn-danger" @onclick="() => RemoveTrigger(idx)">&#x1F5D1;</button>
+                                            </td>
+                                        </tr>
+                                    }
+                                    @if (_editModel.Triggers.Length == 0)
+                                    {
+                                        <tr><td colspan="2" class="ts-empty">No triggers</td></tr>
+                                    }
+                                </tbody>
+                            </table>
+                            <div class="ts-add-section">
+                                <h4>Add Trigger</h4>
+                                <div class="ts-form-inline">
+                                    <select @bind="_newTriggerType" class="ts-input" style="width:auto;flex:1">
+                                        <option value="Daily">Daily</option>
+                                        <option value="Weekly">Weekly</option>
+                                        <option value="Once">One time</option>
+                                        <option value="AtLogon">At log on</option>
+                                        <option value="AtStartup">At startup</option>
+                                        <option value="OnIdle">On idle</option>
+                                    </select>
+                                    @if (_newTriggerType is "Daily" or "Weekly" or "Once")
+                                    {
+                                        <input type="datetime-local" @bind="_newTriggerTime" class="ts-input" style="width:auto;flex:1" />
+                                    }
+                                    <button class="ts-btn ts-btn-primary" @onclick="AddTrigger">Add</button>
+                                </div>
+                            </div>
+                            break;
+
+                        case "Actions":
+                            <table class="ts-table ts-inner-table">
+                                <thead>
+                                    <tr>
+                                        <th>Action</th>
+                                        <th style="width:100px"></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @for (var i = 0; i < _editModel.Actions.Length; i++)
+                                    {
+                                        var idx = i;
+                                        <tr class="@(_editingActionIndex == idx ? "ts-selected" : "")" style="cursor:pointer" @onclick="() => EditAction(idx)">
+                                            <td>@_editModel.Actions[idx]</td>
+                                            <td>
+                                                <button class="ts-btn ts-btn-sm" @onclick="() => EditAction(idx)" @onclick:stopPropagation="true">&#x270E;</button>
+                                                <button class="ts-btn ts-btn-sm ts-btn-danger" @onclick="() => RemoveAction(idx)" @onclick:stopPropagation="true">&#x1F5D1;</button>
+                                            </td>
+                                        </tr>
+                                    }
+                                    @if (_editModel.Actions.Length == 0)
+                                    {
+                                        <tr><td colspan="2" class="ts-empty">No actions</td></tr>
+                                    }
+                                </tbody>
+                            </table>
+                            <div class="ts-add-section">
+                                <h4>@(_editingActionIndex != null ? "Edit Action" : "Add Action (Start a program)")</h4>
+                                <div class="ts-form-group">
+                                    <label>Program/script:</label>
+                                    <input type="text" @bind="_newActionProgram" class="ts-input" placeholder="e.g. C:\Windows\System32\cmd.exe" />
+                                </div>
+                                <div class="ts-form-group">
+                                    <label>Arguments:</label>
+                                    <input type="text" @bind="_newActionArgs" class="ts-input" placeholder="e.g. /c echo Hello" />
+                                </div>
+                                <div class="ts-form-group">
+                                    <label>Start in (optional):</label>
+                                    <input type="text" @bind="_newActionWorkDir" class="ts-input" />
+                                </div>
+                                <div style="display:flex;gap:6px">
+                                    @if (_editingActionIndex != null)
+                                    {
+                                        <button class="ts-btn ts-btn-primary" @onclick="UpdateAction">Update</button>
+                                        <button class="ts-btn" @onclick="CancelEditAction">Cancel</button>
+                                    }
+                                    else
+                                    {
+                                        <button class="ts-btn ts-btn-primary" @onclick="AddAction">Add</button>
+                                    }
+                                </div>
+                            </div>
+                            break;
+
+                        case "Conditions":
+                            <h4>Idle</h4>
+                            <div class="ts-form-row">
+                                <label class="ts-checkbox-label">
+                                    <input type="checkbox" @bind="_editModel.IdleOnly" /> Start the task only if the computer is idle
+                                </label>
+                            </div>
+                            <h4>Power</h4>
+                            <div class="ts-form-row">
+                                <label class="ts-checkbox-label">
+                                    <input type="checkbox" @bind="_editModel.StartOnBatteries" /> Start the task on batteries
+                                </label>
+                            </div>
+                            <div class="ts-form-row">
+                                <label class="ts-checkbox-label">
+                                    <input type="checkbox" @bind="_editModel.StopOnBatteries" /> Stop if the computer switches to battery power
+                                </label>
+                            </div>
+                            <div class="ts-form-row">
+                                <label class="ts-checkbox-label">
+                                    <input type="checkbox" @bind="_editModel.WakeToRun" /> Wake the computer to run this task
+                                </label>
+                            </div>
+                            <h4>Network</h4>
+                            <div class="ts-form-row">
+                                <label class="ts-checkbox-label">
+                                    <input type="checkbox" @bind="_editModel.NetworkRequired" /> Start only if a network connection is available
+                                </label>
+                            </div>
+                            break;
+
+                        case "Settings":
+                            <div class="ts-form-row">
+                                <label class="ts-checkbox-label">
+                                    <input type="checkbox" @bind="_editModel.AllowDemandStart" /> Allow task to be run on demand
+                                </label>
+                            </div>
+                            <div class="ts-form-row">
+                                <label class="ts-checkbox-label">
+                                    <input type="checkbox" @bind="_editModel.RunOnMissed" /> Run task as soon as possible after a scheduled start is missed
+                                </label>
+                            </div>
+                            <div class="ts-form-row">
+                                <label class="ts-checkbox-label">
+                                    <input type="checkbox" @bind="_editModel.RestartOnFailure" /> If the task fails, restart
+                                </label>
+                            </div>
+                            break;
+                    }
+                </div>
+                @if (!string.IsNullOrEmpty(_propsError))
+                {
+                    <div class="ts-error">@_propsError</div>
+                }
+            </div>
+            <div class="ts-dialog-footer">
+                <button class="ts-btn ts-btn-primary" @onclick="SaveProperties">OK</button>
+                <button class="ts-btn" @onclick="CloseDialogs">Cancel</button>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- New Folder Dialog -->
+@if (_showNewFolderDialog)
+{
+    <div class="ts-overlay" @onclick="CloseDialogs">
+        <div class="ts-dialog ts-dialog-sm" @onclick:stopPropagation="true">
+            <div class="ts-dialog-header">
+                <h3>New Folder</h3>
+                <button class="ts-dialog-close" @onclick="CloseDialogs">&times;</button>
+            </div>
+            <div class="ts-dialog-body">
+                <div class="ts-form-group">
+                    <label>Parent folder:</label>
+                    <input type="text" value="@_selectedFolderPath" class="ts-input" disabled />
+                </div>
+                <div class="ts-form-group">
+                    <label>Folder name:</label>
+                    <input type="text" @bind="_newFolderName" class="ts-input" />
+                </div>
+                @if (!string.IsNullOrEmpty(_newFolderError))
+                {
+                    <div class="ts-error">@_newFolderError</div>
+                }
+            </div>
+            <div class="ts-dialog-footer">
+                <button class="ts-btn ts-btn-primary" @onclick="CreateFolder">OK</button>
+                <button class="ts-btn" @onclick="CloseDialogs">Cancel</button>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Running Tasks Dialog -->
+@if (_showRunningTasks)
+{
+    <div class="ts-overlay" @onclick="CloseDialogs">
+        <div class="ts-dialog ts-dialog-lg" @onclick:stopPropagation="true">
+            <div class="ts-dialog-header">
+                <h3>All Running Tasks</h3>
+                <button class="ts-dialog-close" @onclick="CloseDialogs">&times;</button>
+            </div>
+            <div class="ts-dialog-body">
+                <table class="ts-table">
+                    <thead>
+                        <tr>
+                            <th>Task Name</th>
+                            <th>Path</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var task in _runningTasks)
+                        {
+                            <tr>
+                                <td>@task.Name</td>
+                                <td>@task.Path</td>
+                                <td><span class="ts-status ts-status-running">Running</span></td>
+                            </tr>
+                        }
+                        @if (_runningTasks.Count == 0)
+                        {
+                            <tr><td colspan="3" class="ts-empty">No tasks are currently running.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="ts-dialog-footer">
+                <button class="ts-btn" @onclick="CloseDialogs">Close</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private FolderNode? _rootFolder;
+    private string _selectedFolderPath = "\\";
+    private List<TaskItemModel> _tasks = [];
+    private TaskItemModel? _selectedTask;
+    private string _activeTab = "General";
+    private string _sortColumn = "Name";
+    private bool _sortAscending = true;
+    private bool _isElevated;
+    private string _statusMessage = "Ready";
+
+    // Create dialog
+    private bool _showCreateDialog;
+    private int _createStep;
+    private string _createName = "";
+    private string _createDescription = "";
+    private string _createTriggerType = "Daily";
+    private DateTime _createTriggerTime = DateTime.Now.AddHours(1);
+    private string _createActionPath = "";
+    private string _createActionArgs = "";
+    private string _createError = "";
+
+    // Import dialog
+    private bool _showImportDialog;
+    private string _importName = "";
+    private string _importPath = "";
+    private string _importError = "";
+
+    // Delete confirm
+    private bool _showDeleteConfirm;
+
+    // Properties dialog
+    private bool _showPropertiesDialog;
+    private TaskItemModel? _editModel;
+    private string _editOriginalPath = "";
+    private string _propsTab = "General";
+    private string _propsError = "";
+    private string _newTriggerType = "Daily";
+    private DateTime _newTriggerTime = DateTime.Now.AddHours(1);
+    private string _newActionProgram = "";
+    private string _newActionArgs = "";
+    private string _newActionWorkDir = "";
+    private int? _editingActionIndex;
+
+    // Folder dialogs
+    private bool _showNewFolderDialog;
+    private string _newFolderName = "";
+    private string _newFolderError = "";
+
+    // Running tasks dialog
+    private bool _showRunningTasks;
+    private List<TaskItemModel> _runningTasks = [];
+
+    private IEnumerable<TaskItemModel> _sortedTasks => SortTasks();
+
+    protected override void OnInitialized()
+    {
+        using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+        var principal = new System.Security.Principal.WindowsPrincipal(identity);
+        _isElevated = principal.IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+
+        try
+        {
+            _rootFolder = Scheduler.GetFolderTree();
+            RefreshTasks();
+        }
+        catch (Exception ex)
+        {
+            _statusMessage = $"Error: {ex.Message}";
+        }
+    }
+
+    private void RefreshAll()
+    {
+        try
+        {
+            _rootFolder = Scheduler.GetFolderTree();
+            RefreshTasks();
+            _statusMessage = "Refreshed at " + DateTime.Now.ToString("T");
+        }
+        catch (Exception ex)
+        {
+            _statusMessage = $"Error: {ex.Message}";
+        }
+    }
+
+    private void OnFolderSelected(string path)
+    {
+        _selectedFolderPath = path;
+        _selectedTask = null;
+        RefreshTasks();
+    }
+
+    private void RefreshTasks()
+    {
+        _tasks = Scheduler.GetTasks(_selectedFolderPath);
+        _statusMessage = $"{_tasks.Count} task(s) in {_selectedFolderPath}";
+    }
+
+    private void SelectTask(TaskItemModel task)
+    {
+        _selectedTask = task;
+        _activeTab = "General";
+    }
+
+    private void SortBy(string column)
+    {
+        if (_sortColumn == column)
+            _sortAscending = !_sortAscending;
+        else
+        {
+            _sortColumn = column;
+            _sortAscending = true;
+        }
+    }
+
+    private IEnumerable<TaskItemModel> SortTasks()
+    {
+        var tasks = _tasks.AsEnumerable();
+        tasks = _sortColumn switch
+        {
+            "Name" => _sortAscending ? tasks.OrderBy(t => t.Name) : tasks.OrderByDescending(t => t.Name),
+            "Status" => _sortAscending ? tasks.OrderBy(t => t.Status) : tasks.OrderByDescending(t => t.Status),
+            "NextRunTime" => _sortAscending ? tasks.OrderBy(t => t.NextRunTime) : tasks.OrderByDescending(t => t.NextRunTime),
+            "LastRunTime" => _sortAscending ? tasks.OrderBy(t => t.LastRunTime) : tasks.OrderByDescending(t => t.LastRunTime),
+            "LastRunResult" => _sortAscending ? tasks.OrderBy(t => t.LastRunResult) : tasks.OrderByDescending(t => t.LastRunResult),
+            "Author" => _sortAscending ? tasks.OrderBy(t => t.Author) : tasks.OrderByDescending(t => t.Author),
+            _ => tasks
+        };
+        return tasks;
+    }
+
+    private MarkupString SortIndicator(string column)
+    {
+        if (_sortColumn != column) return new MarkupString("");
+        return new MarkupString(_sortAscending ? "&#x25B2;" : "&#x25BC;");
+    }
+
+    private void RunSelectedTask()
+    {
+        if (_selectedTask == null) return;
+        try
+        {
+            Scheduler.RunTask(_selectedTask.FullPath);
+            _statusMessage = $"Task '{_selectedTask.Name}' started";
+            RefreshTasks();
+        }
+        catch (Exception ex)
+        {
+            _statusMessage = $"Error: {ex.Message}";
+        }
+    }
+
+    private void EndSelectedTask()
+    {
+        if (_selectedTask == null) return;
+        try
+        {
+            Scheduler.EndTask(_selectedTask.FullPath);
+            _statusMessage = $"Task '{_selectedTask.Name}' stopped";
+            RefreshTasks();
+        }
+        catch (Exception ex)
+        {
+            _statusMessage = $"Error: {ex.Message}";
+        }
+    }
+
+    private void ToggleSelectedTask()
+    {
+        if (_selectedTask == null) return;
+        try
+        {
+            Scheduler.EnableTask(_selectedTask.FullPath, !_selectedTask.Enabled);
+            _statusMessage = _selectedTask.Enabled
+                ? $"Task '{_selectedTask.Name}' disabled"
+                : $"Task '{_selectedTask.Name}' enabled";
+            RefreshTasks();
+            _selectedTask = _tasks.FirstOrDefault(t => t.Name == _selectedTask.Name);
+        }
+        catch (Exception ex)
+        {
+            _statusMessage = $"Error: {ex.Message}";
+        }
+    }
+
+    private void ExportSelectedTask()
+    {
+        if (_selectedTask == null) return;
+        try
+        {
+            var path = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
+                $"{_selectedTask.Name}.xml");
+            Scheduler.ExportTask(_selectedTask.FullPath, path);
+            _statusMessage = $"Task exported to {path}";
+        }
+        catch (Exception ex)
+        {
+            _statusMessage = $"Error: {ex.Message}";
+        }
+    }
+
+    private void DeleteSelectedTask()
+    {
+        _showDeleteConfirm = true;
+    }
+
+    private void ConfirmDeleteTask()
+    {
+        if (_selectedTask == null) return;
+        try
+        {
+            var name = _selectedTask.Name;
+            Scheduler.DeleteTask(_selectedTask.FullPath);
+            _selectedTask = null;
+            RefreshTasks();
+            _statusMessage = $"Task '{name}' deleted";
+        }
+        catch (Exception ex)
+        {
+            _statusMessage = $"Error: {ex.Message}";
+        }
+        _showDeleteConfirm = false;
+    }
+
+    private void ShowCreateDialog()
+    {
+        _showCreateDialog = true;
+        _createStep = 0;
+        _createName = "";
+        _createDescription = "";
+        _createTriggerType = "Daily";
+        _createTriggerTime = DateTime.Now.AddHours(1);
+        _createActionPath = "";
+        _createActionArgs = "";
+        _createError = "";
+    }
+
+    private void CreateNextStep()
+    {
+        _createError = "";
+        if (_createStep == 0 && string.IsNullOrWhiteSpace(_createName))
+        {
+            _createError = "Please enter a task name.";
+            return;
+        }
+        if (_createStep == 2 && string.IsNullOrWhiteSpace(_createActionPath))
+        {
+            _createError = "Please enter a program/script path.";
+            return;
+        }
+        _createStep++;
+    }
+
+    private void CreatePreviousStep()
+    {
+        if (_createStep > 0) _createStep--;
+    }
+
+    private void CreateTask()
+    {
+        try
+        {
+            var success = Scheduler.CreateBasicTask(
+                _selectedFolderPath, _createName, _createDescription,
+                _createTriggerType, _createTriggerTime,
+                _createActionPath, _createActionArgs);
+
+            if (success)
+            {
+                _statusMessage = $"Task '{_createName}' created successfully";
+                RefreshTasks();
+                CloseDialogs();
+            }
+            else
+            {
+                _createError = "Failed to create task. Ensure you have sufficient permissions.";
+            }
+        }
+        catch (Exception ex)
+        {
+            _createError = $"Error: {ex.Message}";
+        }
+    }
+
+    private void ShowImportDialog()
+    {
+        _showImportDialog = true;
+        _importName = "";
+        _importPath = "";
+        _importError = "";
+    }
+
+    private void ImportTask()
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(_importName))
+            {
+                _importError = "Please enter a task name.";
+                return;
+            }
+            if (!File.Exists(_importPath))
+            {
+                _importError = "File not found.";
+                return;
+            }
+            var xml = File.ReadAllText(_importPath);
+            var success = Scheduler.ImportTask(_selectedFolderPath, _importName, xml);
+            if (success)
+            {
+                _statusMessage = $"Task '{_importName}' imported successfully";
+                RefreshTasks();
+                CloseDialogs();
+            }
+            else
+            {
+                _importError = "Failed to import task.";
+            }
+        }
+        catch (Exception ex)
+        {
+            _importError = $"Error: {ex.Message}";
+        }
+    }
+
+    private void CloseDialogs()
+    {
+        _showCreateDialog = false;
+        _showImportDialog = false;
+        _showDeleteConfirm = false;
+        _showPropertiesDialog = false;
+        _showNewFolderDialog = false;
+        _showRunningTasks = false;
+        _editModel = null;
+        _propsError = "";
+    }
+
+    private void OpenProperties()
+    {
+        if (_selectedTask == null) return;
+        OpenPropertiesFor(_selectedTask);
+    }
+
+    private void OpenPropertiesFor(TaskItemModel task)
+    {
+        _selectedTask = task;
+        _editModel = new TaskItemModel
+        {
+            Name = task.Name,
+            Path = task.Path,
+            Author = task.Author,
+            Description = task.Description,
+            Enabled = task.Enabled,
+            Hidden = task.Hidden,
+            SecurityContext = task.SecurityContext,
+            RunOnlyIfLoggedOn = task.RunOnlyIfLoggedOn,
+            Compatibility = task.Compatibility,
+            Triggers = [.. task.Triggers],
+            Actions = [.. task.Actions],
+            IdleOnly = task.IdleOnly,
+            StartOnBatteries = task.StartOnBatteries,
+            StopOnBatteries = task.StopOnBatteries,
+            WakeToRun = task.WakeToRun,
+            NetworkRequired = task.NetworkRequired,
+            AllowDemandStart = task.AllowDemandStart,
+            RunOnMissed = task.RunOnMissed,
+            RestartOnFailure = task.RestartOnFailure,
+            Priority = task.Priority,
+            MultipleInstancesPolicy = task.MultipleInstancesPolicy
+        };
+        _editOriginalPath = task.FullPath;
+        _propsTab = "General";
+        _propsError = "";
+        _newTriggerType = "Daily";
+        _newTriggerTime = DateTime.Now.AddHours(1);
+        _newActionProgram = "";
+        _newActionArgs = "";
+        _newActionWorkDir = "";
+        _editingActionIndex = null;
+        _showPropertiesDialog = true;
+    }
+
+    private void SaveProperties()
+    {
+        if (_editModel == null) return;
+        var (success, error) = Scheduler.UpdateTask(_editOriginalPath, _editModel);
+        if (success)
+        {
+            _statusMessage = $"Task '{_editModel.Name}' updated";
+            RefreshTasks();
+            _selectedTask = _tasks.FirstOrDefault(t => t.Name == _editModel.Name);
+            CloseDialogs();
+        }
+        else
+        {
+            _propsError = $"Failed to save: {error}";
+        }
+    }
+
+    private void AddTrigger()
+    {
+        if (_editModel == null) return;
+        var (success, error) = Scheduler.AddTriggerToTask(_editOriginalPath, _newTriggerType, _newTriggerTime);
+        if (success)
+        {
+            var refreshed = Scheduler.GetTask(_editOriginalPath);
+            if (refreshed != null) _editModel.Triggers = refreshed.Triggers;
+        }
+        else
+        {
+            _propsError = $"Failed to add trigger: {error}";
+        }
+    }
+
+    private void RemoveTrigger(int index)
+    {
+        if (_editModel == null) return;
+        var (success, error) = Scheduler.RemoveTriggerFromTask(_editOriginalPath, index);
+        if (success)
+        {
+            var refreshed = Scheduler.GetTask(_editOriginalPath);
+            if (refreshed != null) _editModel.Triggers = refreshed.Triggers;
+        }
+        else
+        {
+            _propsError = $"Failed to remove trigger: {error}";
+        }
+    }
+
+    private void AddAction()
+    {
+        if (_editModel == null || string.IsNullOrWhiteSpace(_newActionProgram))
+        {
+            _propsError = "Please enter a program/script path.";
+            return;
+        }
+        var (success, error) = Scheduler.AddActionToTask(_editOriginalPath, _newActionProgram, _newActionArgs, _newActionWorkDir);
+        if (success)
+        {
+            var refreshed = Scheduler.GetTask(_editOriginalPath);
+            if (refreshed != null) _editModel.Actions = refreshed.Actions;
+            CancelEditAction();
+            _propsError = "";
+        }
+        else
+        {
+            _propsError = $"Failed to add action: {error}";
+        }
+    }
+
+    private void EditAction(int index)
+    {
+        if (_editModel == null) return;
+        var details = Scheduler.GetActionDetails(_editOriginalPath, index);
+        if (details != null)
+        {
+            _newActionProgram = details.Value.Program;
+            _newActionArgs = details.Value.Arguments;
+            _newActionWorkDir = details.Value.WorkingDir;
+            _editingActionIndex = index;
+            _propsError = "";
+        }
+    }
+
+    private void UpdateAction()
+    {
+        if (_editModel == null || _editingActionIndex == null || string.IsNullOrWhiteSpace(_newActionProgram))
+        {
+            _propsError = "Please enter a program/script path.";
+            return;
+        }
+        var (success, error) = Scheduler.UpdateActionInTask(_editOriginalPath, _editingActionIndex.Value, _newActionProgram, _newActionArgs, _newActionWorkDir);
+        if (success)
+        {
+            var refreshed = Scheduler.GetTask(_editOriginalPath);
+            if (refreshed != null) _editModel.Actions = refreshed.Actions;
+            CancelEditAction();
+            _propsError = "";
+        }
+        else
+        {
+            _propsError = $"Failed to update action: {error}";
+        }
+    }
+
+    private void CancelEditAction()
+    {
+        _editingActionIndex = null;
+        _newActionProgram = "";
+        _newActionArgs = "";
+        _newActionWorkDir = "";
+    }
+
+    private void RemoveAction(int index)
+    {
+        if (_editModel == null) return;
+        var (success, error) = Scheduler.RemoveActionFromTask(_editOriginalPath, index);
+        if (success)
+        {
+            var refreshed = Scheduler.GetTask(_editOriginalPath);
+            if (refreshed != null) _editModel.Actions = refreshed.Actions;
+        }
+        else
+        {
+            _propsError = $"Failed to remove action: {error}";
+        }
+    }
+
+    private void ShowNewFolderDialog()
+    {
+        _showNewFolderDialog = true;
+        _newFolderName = "";
+        _newFolderError = "";
+    }
+
+    private void CreateFolder()
+    {
+        if (string.IsNullOrWhiteSpace(_newFolderName))
+        {
+            _newFolderError = "Please enter a folder name.";
+            return;
+        }
+        try
+        {
+            Scheduler.CreateFolder(_selectedFolderPath, _newFolderName);
+            _rootFolder = Scheduler.GetFolderTree();
+            _statusMessage = $"Folder '{_newFolderName}' created";
+            CloseDialogs();
+        }
+        catch (Exception ex)
+        {
+            _newFolderError = $"Error: {ex.Message}";
+        }
+    }
+
+    private void DeleteSelectedFolder()
+    {
+        if (_selectedFolderPath == "\\") return;
+        try
+        {
+            Scheduler.DeleteFolder(_selectedFolderPath);
+            _selectedFolderPath = "\\";
+            _rootFolder = Scheduler.GetFolderTree();
+            RefreshTasks();
+            _statusMessage = "Folder deleted";
+        }
+        catch (Exception ex)
+        {
+            _statusMessage = $"Error: {ex.Message}";
+        }
+    }
+
+    private void ShowRunningTasks()
+    {
+        _runningTasks = Scheduler.GetRunningTasks();
+        _showRunningTasks = true;
+    }
+}
